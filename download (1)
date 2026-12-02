@@ -1,0 +1,10 @@
+.env
+data/*
+!data/.gitkeep
+node_modules/
+
+# Local system files and logs
+.DS_Store
+Thumbs.db
+*.log
+coverage/

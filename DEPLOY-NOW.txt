@@ -1,0 +1,20 @@
+GRAMSETU: QUICK DEPLOY
+
+1) Create a GitHub repository.
+2) Upload every file in this folder to the ROOT of that repository.
+3) Open https://render.com/ and connect GitHub.
+4) Choose New -> Blueprint.
+5) Select the repository containing render.yaml.
+6) Set ADMIN_PHONE (10 digit mobile) and ADMIN_PASSWORD (12+ characters).
+7) Create/deploy. Open the onrender.com URL when deployment succeeds.
+
+CHANGES LATER:
+Edit files in GitHub and commit to main. Render automatically redeploys.
+Use index.html for most design/text changes. Use server.js for backend changes.
+
+IMPORTANT:
+Do not use GitHub Pages for this project: citizen/admin login and SMS require the Node backend.
+The included Render free plan is only for a demo. Free service file storage is temporary, so accounts,
+complaints and uploaded photos may be lost after restarts/redeploys. Read README.md for a durable-storage option.
+
+Keep .env and all passwords / Twilio keys out of GitHub.

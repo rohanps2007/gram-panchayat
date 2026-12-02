@@ -1,0 +1,21 @@
+# Render Blueprint for the full GramSetu app (frontend + Node API).
+# Free plan is intended for demos; see README.md for data-persistence limits.
+services:
+  - type: web
+    name: gramsetu-complaint-portal
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: ADMIN_PHONE
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
