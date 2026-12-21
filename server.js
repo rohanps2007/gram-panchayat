@@ -284,7 +284,7 @@ async function routeApi(req, res, url) {
     const requestedWard = Number(body.ward || 0);
     const ward = Number.isInteger(requestedWard) && requestedWard >= 1 && requestedWard <= 10 ? requestedWard : 0;
     const phone = phoneDigits(body.phone || user.phone);
-    const gps = String(body.gps || '').slice(0, 80);
+    const gps = String(body.gps || '').trim().slice(0, 240);
     const photo = String(body.photo || '');
     if (!allowedCategories.includes(category)) return json(res, 400, { error: 'Choose a valid complaint category.' });
     if (!description || description.length > 500) return json(res, 400, { error: 'Add a complaint description (up to 500 characters).' });
