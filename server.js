@@ -343,11 +343,12 @@ async function serveStatic(req, res, url) {
   let pathname;
   try { pathname = decodeURIComponent(url.pathname); } catch { return json(res, 400, { error: 'Invalid path.' }); }
   if (pathname === '/') pathname = '/index.html';
-  const base = path.resolve(ROOT);
-  const file = path.resolve(base, '.' + pathname);
-  if (!file.startsWith(base + path.sep) || ['server.js', 'package.json', '.env'].includes(path.basename(file)) || pathname.startsWith('/data/')) {
+  // Only files listed here are public. Everything else (data/, .env, source) stays private.
+  const PUBLIC_FILES = new Set(['/index.html']);
+  if (!PUBLIC_FILES.has(pathname)) {
     res.writeHead(404); res.end('Not found'); return;
   }
+  const file = path.join(ROOT, pathname);
   try {
     const stat = await fsp.stat(file);
     if (!stat.isFile()) throw new Error('Not a file');
