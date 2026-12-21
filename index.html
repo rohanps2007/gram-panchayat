@@ -513,116 +513,6 @@ footer{background:rgba(255,255,255,.35);border-top:1px solid var(--line);padding
   .footer-inner{text-align:left}
 }
 
-
-/* =========================================================
-   GRAMSETU — CIVIC CONNECT REFERENCE REDESIGN
-   Large-scale landing and workspace redesign
-   ========================================================= */
-:root{
- --bg:#f4f7f5;--surface:#fff;--surface-2:#eef5f2;--ink:#173b38;--muted:#718582;
- --line:#dce9e5;--green:#087e72;--green-dark:#075d55;--green-soft:#dff3ed;
- --lime:#bce7d8;--shadow:0 24px 70px rgba(18,74,65,.10);--radius:22px;
-}
-body{background:#f4f7f5;color:var(--ink);font-family:'DM Sans','Noto Sans Kannada',sans-serif;letter-spacing:-.015em}
-.shell{max-width:1320px;padding-left:clamp(18px,4vw,64px);padding-right:clamp(18px,4vw,64px)}
-.topbar{background:rgba(255,255,255,.92);border-bottom:1px solid #e5eeeb;box-shadow:0 4px 25px rgba(22,72,64,.035)}
-.topbar-inner{height:78px;position:relative;gap:22px}
-.brand-mark{background:linear-gradient(145deg,#087e72,#36aa91);color:white;border-radius:13px;box-shadow:0 8px 18px #087e722b}
-.brand-name{color:#143e3a;font-size:19px}
-.brand-tag{color:#829590}
-.top-actions{gap:12px}
-.nav{position:absolute;left:50%;transform:translateX(-50%);gap:4px}
-.nav button{color:#58716c;padding:10px 15px;border-radius:10px}
-.nav button.active,.nav button:hover{background:#e5f4ef;color:#087e72}
-.lang-switch{background:#f1f6f4;border:1px solid #e2ece8}
-.theme-toggle{border-color:#e0ebe7;background:#fff;color:#42615b}
-main{padding-top:30px}
-.hero-reference{display:flex;flex-direction:column;align-items:center;text-align:center;gap:32px;min-height:unset;padding:68px 42px 0;border-radius:30px;background:linear-gradient(145deg,#f9fcfa 0%,#e8f5f0 100%);color:#173b38;box-shadow:none;border:1px solid #e4efea;overflow:hidden}
-.hero-reference:after{display:none}
-.hero-reference .hero-copy{max-width:900px;position:relative;z-index:2}
-.hero-reference .eyebrow{background:#e2f3ed;color:#087e72;border:1px solid #cde9df;letter-spacing:.7px}
-.hero-reference .eyebrow i{background:#19a58c}
-.hero-reference h1{max-width:850px;margin:22px auto 15px;font-size:clamp(36px,5.2vw,66px);line-height:1.08;letter-spacing:-2.8px;color:#163e3b}
-.hero-reference h1:after{content:"";display:block;width:90px;height:5px;border-radius:10px;background:#20a58c;margin:18px auto 0}
-.hero-reference p{max-width:700px;margin:0 auto;color:#627a75;font-size:16px;line-height:1.7}
-.hero-reference .hero-actions{justify-content:center;margin-top:25px}
-.hero-reference .hero-primary{background:#078575;color:#fff;border-radius:10px;padding:14px 27px;box-shadow:0 10px 22px #0785752c}
-.hero-reference .hero-primary:hover{background:#066e63}
-.hero-reference .hero-secondary{background:#fff;border:1px solid #d5e7e1;color:#17675d;border-radius:10px;padding:14px 24px}
-.hero-reference .hero-footnote{color:#78908a}
-.hero-reference .hero-side{display:block;width:min(100%,1060px);height:auto;position:relative;z-index:2;margin:4px auto 0}
-.preview-window{background:#fff;border:1px solid #dceae5;border-radius:20px 20px 0 0;box-shadow:0 18px 55px rgba(23,77,67,.14);overflow:hidden;text-align:left;color:#214843}
-.preview-top{height:56px;padding:0 24px;display:flex;align-items:center;gap:25px;border-bottom:1px solid #eaf0ed;background:#fff}
-.preview-brand{display:flex;align-items:center;gap:9px;font-size:13px}
-.preview-mark{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;background:#e1f4ed;color:#078575;font-size:17px}
-.preview-tabs{display:flex;gap:24px;color:#7d918b;font-size:10px;font-weight:700}
-.preview-tabs span:first-child{color:#087e72}
-.preview-avatar{margin-left:auto;width:29px;height:29px;border-radius:50%;display:grid;place-items:center;background:#dff2eb;color:#087e72;font-size:10px;font-weight:800}
-.preview-body{display:grid;grid-template-columns:175px 1fr;min-height:250px}
-.preview-sidebar{padding:23px 14px;border-right:1px solid #edf2ef;display:flex;flex-direction:column;gap:13px;color:#82958f;font-size:10px}
-.preview-sidebar b{color:#45635d;font-size:10px;margin:0 0 3px 8px}
-.preview-sidebar span{padding:9px 10px;border-radius:8px}
-.preview-sidebar .selected{background:#e6f5ef;color:#087e72;font-weight:800}
-.preview-main{padding:22px 26px}
-.preview-welcome{display:flex;justify-content:space-between;align-items:center;gap:15px}
-.preview-welcome small{font-size:8px;letter-spacing:1.3px;color:#8da19a;font-weight:800}
-.preview-welcome h3{font-size:19px;letter-spacing:-.5px;margin:5px 0 2px;color:#214843}
-.preview-welcome p{font-size:10px;margin:0;color:#8a9d97}
-.preview-new{background:#078575;color:#fff;padding:9px 13px;border-radius:8px;font-size:9px;font-weight:800;white-space:nowrap}
-.preview-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:19px 0 16px}
-.preview-metrics>div{border:1px solid #e7efeb;border-radius:11px;padding:12px 14px;background:#fcfefd}
-.preview-metrics small,.preview-metrics span{display:block;color:#81948e;font-size:9px}
-.preview-metrics b{display:block;color:#1b5b52;font-size:24px;margin:4px 0;letter-spacing:-1px}
-.preview-lower{display:grid;grid-template-columns:1.25fr 1fr;gap:14px}
-.preview-chart,.preview-updates{border:1px solid #e7efeb;border-radius:11px;padding:13px 15px}
-.preview-section-title{font-size:10px;font-weight:800;color:#45645d}
-.preview-section-title small{float:right;color:#9aaba5;font-size:8px;font-weight:500}
-.preview-bars{height:65px;display:flex;align-items:end;gap:12px;padding:8px 5px 0}
-.preview-bars i{display:block;flex:1;max-width:32px;border-radius:6px 6px 2px 2px;background:linear-gradient(#31b59b,#078575);height:42%}
-.preview-bars i:nth-child(2){height:66%}.preview-bars i:nth-child(3){height:52%}.preview-bars i:nth-child(4){height:82%}.preview-bars i:nth-child(5){height:58%}.preview-bars i:nth-child(6){height:92%}.preview-bars i:nth-child(7){height:70%}
-.preview-updates>b{display:block;font-size:10px;margin-bottom:9px;color:#45645d}
-.preview-updates span{display:flex;align-items:center;gap:7px;font-size:9px;color:#738981;margin:8px 0}
-.preview-updates i{width:7px;height:7px;border-radius:50%;background:#28a78d}
-.preview-updates span:nth-child(3) i{background:#4b9bd0}.preview-updates span:nth-child(4) i{background:#e6b75e}
-.stats{gap:14px;margin:26px 0}
-.stat{border:1px solid #e1ece7;border-radius:15px;box-shadow:0 5px 18px rgba(25,80,68,.035);padding:18px 20px}
-.stat-icon{background:#e5f5ef;color:#078575;border-radius:12px}
-.stat strong{color:#174e47}
-.panel{border:1px solid #e2ece8;border-radius:18px;box-shadow:0 8px 25px rgba(25,80,68,.035)}
-.panel h2{color:#1a4842}
-.category{border:1px solid #e3ede8;border-radius:13px}
-.category:hover{border-color:#8bcdbb;box-shadow:0 10px 24px #087e7210}
-.category-icon{background:#e6f5ef;color:#087e72}
-.how-num{background:#e1f3ed;color:#078575}
-.notice{background:#f0f8f3;border-color:#dcece1;color:#557268}
-.btn{background:#078575;border-radius:10px}
-.btn:hover{background:#066e63}
-.page-intro h1{color:#174b44}
-.auth-panel,.form-panel{border-radius:20px}
-.field input,.field select,.field textarea,.track-input{border-color:#dce9e4;border-radius:10px;background:#fbfdfc}
-.officer-view,.view{scroll-margin-top:100px}
-#officerView .page-intro{padding:28px 30px;border-radius:18px;background:linear-gradient(120deg,#e7f5ef,#f7fbf9);border:1px solid #dcece5}
-#officerView .stats .stat:first-child{background:#087e72;color:#fff}
-#officerView .stats .stat:first-child strong,#officerView .stats .stat:first-child span:last-child{color:#fff}
-#officerView .stats .stat:first-child .stat-icon{background:#ffffff26;color:#fff}
-#officerView>.panel{padding:26px}
-#officerView .complaint-table th{background:#f0f7f4;color:#57746d}
-#officerView .complaint-table td{padding:16px 14px}
-#officerView .sms-log{margin-top:25px;padding-top:20px;border-top:1px solid #e7efeb}
-#accountView>.panel{padding:28px}
-footer{border-color:#e1ece7;color:#82958f}
-@media(max-width:900px){.nav{position:static;transform:none}.topbar-inner{justify-content:space-between}.preview-body{grid-template-columns:140px 1fr}}
-@media(max-width:650px){
- .shell{padding-left:15px;padding-right:15px}.topbar-inner{height:68px}.top-actions{gap:5px}.nav{display:none}
- .hero-reference{padding:40px 17px 0;gap:24px;border-radius:20px}.hero-reference h1{font-size:36px;letter-spacing:-1.7px}
- .hero-reference p{font-size:13px}.hero-reference .hero-actions{flex-wrap:wrap}.hero-reference .hero-footnote{font-size:10px}
- .preview-top{height:46px;padding:0 12px}.preview-tabs{display:none}.preview-body{grid-template-columns:1fr}.preview-sidebar{display:none}
- .preview-main{padding:14px}.preview-welcome h3{font-size:14px}.preview-new{font-size:8px;padding:8px}
- .preview-metrics{gap:6px}.preview-metrics>div{padding:9px}.preview-metrics small,.preview-metrics span{font-size:7px}.preview-metrics b{font-size:19px}
- .preview-lower{grid-template-columns:1fr}.preview-chart{display:none}.preview-updates{padding:10px}
- .stats{margin:16px 0}.stat{padding:13px}.panel{padding:17px}
-}
-
 </style>
 </head>
 <body>
@@ -637,26 +527,7 @@ footer{border-color:#e1ece7;color:#82958f}
 <nav class="mobile-nav" aria-label="Mobile navigation"><button data-view="home" class="active" data-i18n="navHome">Home</button><button data-view="track" data-i18n="navTrack">Track complaint</button><button data-view="auth" id="mobileSignin">Sign in</button><button data-view="account" id="mobileAccount" class="hidden">Account</button><button data-view="officer" id="mobileAdmin" class="hidden">Admin</button><button id="mobileLogout" class="hidden">Sign out</button></nav>
 <main class="shell">
 <section id="homeView" class="view active">
-  <section class="hero hero-reference">
-    <div class="hero-copy">
-      <span class="eyebrow"><i></i><span data-i18n="heroEyebrow">A simpler way to connect with your Gram Panchayat</span></span>
-      <h1 data-i18n="heroTitle">Bringing citizens and government closer, one voice at a time.</h1>
-      <p data-i18n="heroText">Share a local issue, follow every update, and help shape a better village. Your Gram Panchayat is just a few clicks away.</p>
-      <div class="hero-actions"><button type="button" class="btn hero-primary" id="heroReport">Get started <span aria-hidden="true">↗</span></button><button type="button" class="btn hero-secondary" data-view="track">Track a complaint <span aria-hidden="true">→</span></button></div>
-      <div class="hero-footnote"><span class="hero-footnote-dot"></span>Simple reporting · Transparent updates · Stronger communities</div>
-    </div>
-    <div class="hero-side hero-dashboard-preview" aria-label="Preview of the GramSetu citizen dashboard">
-      <div class="preview-window">
-        <div class="preview-top"><div class="preview-brand"><span class="preview-mark">⌂</span><b>GramSetu</b></div><div class="preview-tabs"><span>Overview</span><span>My complaints</span><span>Updates</span></div><span class="preview-avatar">GS</span></div>
-        <div class="preview-body"><aside class="preview-sidebar"><b>Workspace</b><span class="selected">▦ &nbsp; Dashboard</span><span>▤ &nbsp; My complaints</span><span>◷ &nbsp; Track status</span><span>⚙ &nbsp; Settings</span></aside>
-          <div class="preview-main"><div class="preview-welcome"><div><small>YOUR COMMUNITY PORTAL</small><h3>Welcome to your village dashboard</h3><p>Stay informed. Make your voice count.</p></div><span class="preview-new">＋ New complaint</span></div>
-            <div class="preview-metrics"><div><small>Total complaints</small><b>128</b><span>Across the panchayat</span></div><div><small>In progress</small><b>24</b><span>Being looked into</span></div><div><small>Resolved</small><b>86</b><span>Issues addressed</span></div></div>
-            <div class="preview-lower"><div class="preview-chart"><div class="preview-section-title">Community activity <small>Last 7 days</small></div><div class="preview-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div><div class="preview-updates"><b>Recent updates</b><span><i></i> Water supply · In progress</span><span><i></i> Streetlight · Resolved</span><span><i></i> Drainage · Received</span></div></div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
+  <div class="hero"><div class="hero-copy"><span class="eyebrow"><i></i><span data-i18n="heroEyebrow">Community service portal</span></span><h1 data-i18n="heroTitle">A better village starts with being heard.</h1><p data-i18n="heroText">Report local civic issues in a few simple steps. Follow every update until the problem is resolved.</p><div class="hero-actions"><button type="button" class="btn hero-primary" id="heroReport">Report a problem <span aria-hidden="true">↗</span></button><button type="button" class="btn hero-secondary" data-view="track">Track a complaint <span aria-hidden="true">→</span></button></div><div class="hero-footnote"><span class="hero-footnote-dot"></span>Simple reporting · Transparent updates · Stronger communities</div></div><div class="hero-side" aria-hidden="true"><div class="village-art"><div class="sun"></div><div class="hill one"></div><div class="hill two"></div><div class="tree"></div><div class="house"><div class="roof"></div><div class="window"></div><div class="door"></div></div></div><div class="hero-orbit orbit-one"></div><div class="hero-orbit orbit-two"></div></div></div>
   <div class="stats" id="stats"></div>
   <div class="content-grid"><section class="panel"><div class="panel-head"><div><h2 data-i18n="reportTitle">What needs attention?</h2><p class="sub" data-i18n="reportSub">Choose a category to start a new complaint.</p></div><span class="eyebrow" style="background:var(--green-soft);color:var(--green);border:0" data-i18n="stepOne">STEP 01</span></div><div class="category-grid" id="categories"></div></section>
   <aside class="side-stack"><section class="panel"><div class="panel-head"><div><h2 data-i18n="howTitle">How it works</h2><p class="sub" data-i18n="howSub">Three simple steps.</p></div></div><div class="how-list" id="howList"></div></section><section class="panel"><div class="panel-head"><div><h2 data-i18n="recentTitle">Recent complaints</h2><p class="sub" data-i18n="recentSub">Latest requests in this demo portal.</p></div><button class="text-link" data-view="track" data-i18n="viewAll">VIEW ALL</button></div><div class="recent-list" id="recentList"></div></section><div class="notice"><b data-i18n="privacyTitle">Your information matters</b><span data-i18n="privacyText">Share only the details needed to identify and resolve the issue. This demo stores sample data in this browser only.</span></div></aside></div>
