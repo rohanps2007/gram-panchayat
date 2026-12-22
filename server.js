@@ -457,6 +457,26 @@ async function routeApi(req, res, url) {
     return json(res, 200, db.notifications.slice(0, 30));
   }
 
+  if (method === 'DELETE' && pathname === '/api/admin/notifications') {
+    const user = requireAuth(req, res, 'admin');
+    if (!user) return;
+    db.notifications = [];
+    await saveDb();
+    return json(res, 200, { ok: true });
+  }
+
+  const logDeleteMatch = pathname.match(/^\/api\/admin\/notifications\/([^/]+)$/);
+  if (method === 'DELETE' && logDeleteMatch) {
+    const user = requireAuth(req, res, 'admin');
+    if (!user) return;
+    const id = decodeURIComponent(logDeleteMatch[1]);
+    const index = db.notifications.findIndex(n => n.id === id);
+    if (index === -1) return json(res, 404, { error: 'SMS activity entry not found.' });
+    db.notifications.splice(index, 1);
+    await saveDb();
+    return json(res, 200, { ok: true, id });
+  }
+
   const deleteMatch = pathname.match(/^\/api\/admin\/complaints\/([^/]+)$/);
   if (method === 'DELETE' && deleteMatch) {
     const user = requireAuth(req, res, 'admin');
