@@ -13,6 +13,7 @@ This repository includes `render.yaml`, so Render can read the deployment settin
 5. Render reads `render.yaml`. When prompted, enter:
    - `ADMIN_PHONE`: the administrator's 10-digit Indian mobile number.
    - `ADMIN_PASSWORD`: a new strong password of at least 12 characters.
+   - `DATABASE_URL`: optional; the Postgres connection string that keeps data safe. See "Save data after a reload or restart" below.
 6. Create/deploy the Blueprint. After the first deploy finishes, open the `onrender.com` URL Render gives you.
 
 The app uses a single Node web service for both the website and API. Do **not** deploy this as a GitHub Pages static site: GitHub Pages cannot run the Node backend required for login, admin access, complaint storage, and SMS.
@@ -55,11 +56,20 @@ SMS is disabled until Twilio is configured. In the Render service dashboard, ope
 
 Save the environment changes and redeploy. Keep all credentials in Render's Environment settings or your local `.env`; never put them in GitHub or in `index.html`.
 
-## Important free-hosting limitation
+## Save data after a reload or restart (`DATABASE_URL`)
 
-The included Blueprint uses Render's **Free** web-service plan to make the first online demo easy. A free Render service has an ephemeral filesystem and can spin down after inactivity. This project currently stores accounts, complaints, uploaded photos, notification logs, and its session-signing key in files under `data/`. **Those records can be lost after a restart, spin-down, or redeploy on the Free plan.** Free web services cannot attach persistent disks.
+On Render's **Free** plan, the service filesystem is temporary. Accounts, complaints, photos, and the session key stored in `data/` are lost after a restart or redeploy. That is why accounts and complaints disappear.
 
-This setup is suitable for trying the site or a college demonstration, not for real citizen records. For durable data, upgrade the Render web service to a paid plan and attach a persistent disk mounted at `/var/data`, then add `DATA_DIR=/var/data` in the service's Environment settings. The server supports `DATA_DIR` already. Back up any existing data before changing storage. For a real public service, use a managed database, secure photo storage, backups, and a security/privacy review.
+The server can save all data in a free hosted Postgres database instead. To turn this on:
+
+1. Create a free Postgres database, for example at [Neon](https://neon.tech/) (free plan) or [Supabase](https://supabase.com/).
+2. Copy the connection string. It looks like `postgresql://user:password@host/dbname?sslmode=require`.
+3. Open the Render service → **Environment** → add `DATABASE_URL` with that value. Save and redeploy.
+4. On the next start, the server creates its own table (`gramsetu_store`) and uses it for all users, complaints, photos, notifications, and the session key.
+
+The same setting works in a local `.env` file. Data saved before you add `DATABASE_URL` stays in the old `data/` folder; move it with the app if you need it.
+
+Without `DATABASE_URL`, the server still uses the local `data/` folder. That is fine for local use, but data can be lost on Render's Free plan. On a paid Render plan you can also attach a persistent disk at `/var/data` and set `DATA_DIR=/var/data`.
 
 ## Project files
 
