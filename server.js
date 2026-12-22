@@ -10,6 +10,7 @@ const ROOT = __dirname;
 const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(ROOT, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const SECRET_FILE = path.join(DATA_DIR, 'session-secret.key');
+const DATABASE_URL = process.env.DATABASE_URL || '';
 const SESSION_TTL_SECONDS = 60 * 60 * 12;
 const REMEMBER_TTL_SECONDS = 60 * 60 * 24 * 30;
 const ttlFor = remember => remember ? REMEMBER_TTL_SECONDS : SESSION_TTL_SECONDS;
@@ -31,6 +32,7 @@ function loadEnvFile() {
 }
 
 let sessionSecret;
+let pool = null;
 let db = { users: [], complaints: [], notifications: [] };
 let writeQueue = Promise.resolve();
 const loginAttempts = new Map();
@@ -146,12 +148,51 @@ async function readBody(req) {
 }
 
 function saveDb() {
-  writeQueue = writeQueue.then(async () => {
+  const snapshot = JSON.stringify(db);
+  writeQueue = writeQueue.catch(() => {}).then(async () => {
+    if (pool) {
+      await pool.query("INSERT INTO gramsetu_store (key, value) VALUES ('db', $1::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value", [snapshot]);
+      return;
+    }
     const temp = DB_FILE + '.tmp';
-    await fsp.writeFile(temp, JSON.stringify(db, null, 2), { mode: 0o600 });
+    await fsp.writeFile(temp, snapshot, { mode: 0o600 });
     await fsp.rename(temp, DB_FILE);
   });
   return writeQueue;
+}
+
+async function connectStore() {
+  if (!DATABASE_URL) return false;
+  const { Pool } = require('pg');
+  const local = /(^|@)(localhost|127\.0\.0\.1)(:|\/|$)/.test(DATABASE_URL);
+  pool = new Pool({ connectionString: DATABASE_URL, ssl: local ? false : { rejectUnauthorized: false } });
+  await pool.query('CREATE TABLE IF NOT EXISTS gramsetu_store (key text PRIMARY KEY, value jsonb NOT NULL)');
+  return true;
+}
+
+async function loadStore() {
+  if (pool) {
+    const result = await pool.query("SELECT key, value FROM gramsetu_store WHERE key IN ('db', 'session-secret')");
+    const rows = Object.fromEntries(result.rows.map(r => [r.key, r.value]));
+    if (rows.db && typeof rows.db === 'object') db = rows.db;
+    else await saveDb();
+    if (typeof rows['session-secret'] === 'string' && rows['session-secret']) {
+      sessionSecret = Buffer.from(rows['session-secret'], 'base64');
+    } else {
+      sessionSecret = crypto.randomBytes(48);
+      const saved = await pool.query("INSERT INTO gramsetu_store (key, value) VALUES ('session-secret', to_jsonb($1::text)) ON CONFLICT (key) DO NOTHING RETURNING value", [sessionSecret.toString('base64')]);
+      if (!saved.rows.length) {
+        const again = await pool.query("SELECT value FROM gramsetu_store WHERE key = 'session-secret'");
+        sessionSecret = Buffer.from(String(again.rows[0].value), 'base64');
+      }
+    }
+    return;
+  }
+  await fsp.mkdir(DATA_DIR, { recursive: true, mode: 0o700 });
+  try { db = JSON.parse(await fsp.readFile(DB_FILE, 'utf8')); }
+  catch { await saveDb(); }
+  try { sessionSecret = await fsp.readFile(SECRET_FILE); }
+  catch { sessionSecret = crypto.randomBytes(48); await fsp.writeFile(SECRET_FILE, sessionSecret, { mode: 0o600, flag: 'wx' }).catch(async () => { sessionSecret = await fsp.readFile(SECRET_FILE); }); }
 }
 
 function smsConfigured() {
@@ -369,12 +410,10 @@ async function serveStatic(req, res, url) {
 }
 
 async function main() {
-  await fsp.mkdir(DATA_DIR, { recursive: true, mode: 0o700 });
-  try { db = JSON.parse(await fsp.readFile(DB_FILE, 'utf8')); }
-  catch { await saveDb(); }
+  await connectStore();
+  await loadStore();
   db.users ||= []; db.complaints ||= []; db.notifications ||= [];
-  try { sessionSecret = await fsp.readFile(SECRET_FILE); }
-  catch { sessionSecret = crypto.randomBytes(48); await fsp.writeFile(SECRET_FILE, sessionSecret, { mode: 0o600, flag: 'wx' }).catch(async () => { sessionSecret = await fsp.readFile(SECRET_FILE); }); }
+  console.log(`Storage: ${pool ? 'Postgres (DATABASE_URL)' : 'local data/ folder'}`);
   await seedAdmin();
 
   const server = http.createServer(async (req, res) => {
