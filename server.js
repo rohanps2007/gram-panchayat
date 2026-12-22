@@ -11,6 +11,8 @@ const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : pat
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const SECRET_FILE = path.join(DATA_DIR, 'session-secret.key');
 const SESSION_TTL_SECONDS = 60 * 60 * 12;
+const REMEMBER_TTL_SECONDS = 60 * 60 * 24 * 30;
+const ttlFor = remember => remember ? REMEMBER_TTL_SECONDS : SESSION_TTL_SECONDS;
 const MAX_BODY_BYTES = 10 * 1024 * 1024;
 
 loadEnvFile();
@@ -77,8 +79,8 @@ function phoneDigits(value) {
   return String(value || '').replace(/\D/g, '').replace(/^91(?=[6-9]\d{9}$)/, '');
 }
 
-function signToken(user) {
-  const payload = Buffer.from(JSON.stringify({ sub: user.id, role: user.role, exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS })).toString('base64url');
+function signToken(user, ttl = SESSION_TTL_SECONDS) {
+  const payload = Buffer.from(JSON.stringify({ sub: user.id, role: user.role, exp: Math.floor(Date.now() / 1000) + ttl })).toString('base64url');
   const signature = crypto.createHmac('sha256', sessionSecret).update(payload).digest('base64url');
   return payload + '.' + signature;
 }
@@ -92,11 +94,11 @@ function parseCookies(req) {
   return out;
 }
 
-function authCookie(token, clear = false) {
+function authCookie(token, clear = false, ttl = SESSION_TTL_SECONDS) {
   const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
   return clear
     ? `gramsetu_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure}`
-    : `gramsetu_session=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_TTL_SECONDS}${secure}`;
+    : `gramsetu_session=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${ttl}${secure}`;
 }
 
 function readSession(req) {
@@ -242,7 +244,8 @@ async function routeApi(req, res, url) {
     db.users.push(user);
     await saveDb();
     const safeUser = { id: user.id, name: user.name, phone: user.phone, role: user.role };
-    return json(res, 201, { user: safeUser }, { 'Set-Cookie': authCookie(signToken(user)) });
+    const ttl = ttlFor(body.remember === true);
+    return json(res, 201, { user: safeUser }, { 'Set-Cookie': authCookie(signToken(user, ttl), false, ttl) });
   }
 
   if (method === 'POST' && pathname === '/api/auth/login') {
@@ -259,7 +262,8 @@ async function routeApi(req, res, url) {
       return json(res, 401, { error: 'Mobile number or password is incorrect.' });
     }
     loginAttempts.delete(ip);
-    return json(res, 200, { user: { id: user.id, name: user.name, phone: user.phone, role: user.role } }, { 'Set-Cookie': authCookie(signToken(user)) });
+    const ttl = ttlFor(body.remember === true);
+    return json(res, 200, { user: { id: user.id, name: user.name, phone: user.phone, role: user.role } }, { 'Set-Cookie': authCookie(signToken(user, ttl), false, ttl) });
   }
 
   if (method === 'POST' && pathname === '/api/auth/logout') {
@@ -277,7 +281,7 @@ async function routeApi(req, res, url) {
     const user = requireAuth(req, res, 'citizen');
     if (!user) return;
     const body = await readBody(req);
-    const allowedCategories = ['water', 'light', 'drain', 'garbage'];
+    const allowedCategories = ['water', 'light', 'drain', 'garbage', 'other'];
     const category = String(body.category || '');
     const description = String(body.description || '').trim();
     const requestedWard = Number(body.ward || 0);
