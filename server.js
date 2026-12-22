@@ -365,6 +365,19 @@ async function routeApi(req, res, url) {
     return json(res, 200, db.notifications.slice(0, 30));
   }
 
+  const deleteMatch = pathname.match(/^\/api\/admin\/complaints\/([^/]+)$/);
+  if (method === 'DELETE' && deleteMatch) {
+    const user = requireAuth(req, res, 'admin');
+    if (!user) return;
+    const id = decodeURIComponent(deleteMatch[1]);
+    const index = db.complaints.findIndex(c => c.id === id);
+    if (index === -1) return json(res, 404, { error: 'Complaint not found.' });
+    if (db.complaints[index].stage !== 3) return json(res, 400, { error: 'Only resolved complaints can be deleted.' });
+    db.complaints.splice(index, 1);
+    await saveDb();
+    return json(res, 200, { ok: true, id });
+  }
+
   const statusMatch = pathname.match(/^\/api\/admin\/complaints\/([^/]+)\/status$/);
   if (method === 'PATCH' && statusMatch) {
     const user = requireAuth(req, res, 'admin');
