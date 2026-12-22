@@ -302,7 +302,10 @@ async function routeApi(req, res, url) {
     const id = decodeURIComponent(pathname.slice('/api/track/'.length)).toUpperCase();
     const complaint = db.complaints.find(c => c.id === id);
     if (!complaint) return json(res, 404, { error: 'No complaint found with that reference. Check the number and try again.' });
-    return json(res, 200, { id: complaint.id, category: complaint.category, ward: complaint.ward, stage: complaint.stage, created: complaint.created });
+    // The address is private: only the person who reported it, or an admin, gets it.
+    const viewer = readSession(req);
+    const mayView = viewer && (viewer.role === 'admin' || viewer.id === complaint.userId);
+    return json(res, 200, { id: complaint.id, category: complaint.category, ward: complaint.ward, stage: complaint.stage, created: complaint.created, ...(mayView && { gps: complaint.gps }) });
   }
 
   if (method === 'GET' && pathname === '/api/admin/complaints') {
