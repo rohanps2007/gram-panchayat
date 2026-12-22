@@ -540,7 +540,7 @@ async function main() {
   await loadStore();
   db.users ||= []; db.complaints ||= []; db.notifications ||= []; db.pushSubscriptions ||= [];
   await loadVapidKeys();
-  webpush.setVapidDetails(process.env.VAPID_SUBJECT || 'mailto:gramsetu@example.com', vapidKeys.publicKey, vapidKeys.privateKey);
+  webpush.setVapidDetails(process.env.VAPID_SUBJECT || process.env.RENDER_EXTERNAL_URL || 'mailto:gramsetu@example.com', vapidKeys.publicKey, vapidKeys.privateKey);
   console.log(`Storage: ${pool ? 'Postgres (DATABASE_URL)' : 'local data/ folder'}`);
   console.log(`Push notifications: ${vapidKeys ? 'configured' : 'not configured'}`);
   await seedAdmin();
