@@ -5,12 +5,14 @@ const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const webpush = require('web-push');
 
 const ROOT = __dirname;
 const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(ROOT, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const SECRET_FILE = path.join(DATA_DIR, 'session-secret.key');
 const DATABASE_URL = process.env.DATABASE_URL || '';
+const VAPID_FILE = path.join(DATA_DIR, 'vapid.json');
 const SESSION_TTL_SECONDS = 60 * 60 * 12;
 const REMEMBER_TTL_SECONDS = 60 * 60 * 24 * 30;
 const ttlFor = remember => remember ? REMEMBER_TTL_SECONDS : SESSION_TTL_SECONDS;
@@ -33,7 +35,7 @@ function loadEnvFile() {
 
 let sessionSecret;
 let pool = null;
-let db = { users: [], complaints: [], notifications: [] };
+let db = { users: [], complaints: [], notifications: [], pushSubscriptions: [] };
 let writeQueue = Promise.resolve();
 const loginAttempts = new Map();
 
@@ -195,6 +197,36 @@ async function loadStore() {
   catch { sessionSecret = crypto.randomBytes(48); await fsp.writeFile(SECRET_FILE, sessionSecret, { mode: 0o600, flag: 'wx' }).catch(async () => { sessionSecret = await fsp.readFile(SECRET_FILE); }); }
 }
 
+async function loadVapidKeys() {
+  if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
+    vapidKeys = { publicKey: process.env.VAPID_PUBLIC_KEY, privateKey: process.env.VAPID_PRIVATE_KEY };
+    return;
+  }
+  if (pool) {
+    const result = await pool.query("SELECT value FROM gramsetu_store WHERE key = 'vapid'");
+    if (result.rows.length && result.rows[0].value && result.rows[0].value.publicKey) {
+      vapidKeys = result.rows[0].value;
+      return;
+    }
+    const keys = webpush.generateVAPIDKeys();
+    vapidKeys = keys;
+    await pool.query("INSERT INTO gramsetu_store (key, value) VALUES ('vapid', $1::jsonb) ON CONFLICT (key) DO NOTHING", [JSON.stringify(keys)]);
+    const again = await pool.query("SELECT value FROM gramsetu_store WHERE key = 'vapid'");
+    if (again.rows.length && again.rows[0].value && again.rows[0].value.publicKey) vapidKeys = again.rows[0].value;
+    return;
+  }
+  try {
+    vapidKeys = JSON.parse(await fsp.readFile(VAPID_FILE, 'utf8'));
+  } catch {
+    const keys = webpush.generateVAPIDKeys();
+    vapidKeys = keys;
+    await fsp.mkdir(DATA_DIR, { recursive: true, mode: 0o700 });
+    await fsp.writeFile(VAPID_FILE, JSON.stringify(keys), { mode: 0o600 });
+  }
+}
+
+let vapidKeys = null;
+
 function smsConfigured() {
   return Boolean(process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN &&
     (process.env.TWILIO_FROM || process.env.TWILIO_MESSAGING_SERVICE_SID));
@@ -233,6 +265,28 @@ async function sendSms(phone, message, complaintId = '') {
   return { accepted: log.accepted, reason: log.reason };
 }
 
+async function sendPushToUser(userId, payload) {
+  if (!vapidKeys || !userId) return [];
+  const subs = db.pushSubscriptions.filter(s => s.userId === userId);
+  const out = [];
+  for (const sub of subs) {
+    const subscription = { endpoint: sub.endpoint, keys: sub.keys };
+    try {
+      await webpush.sendNotification(subscription, JSON.stringify(payload));
+      out.push({ accepted: true });
+    } catch (error) {
+      const code = error && error.statusCode;
+      if (code === 404 || code === 410) {
+        db.pushSubscriptions = db.pushSubscriptions.filter(x => x.endpoint !== sub.endpoint);
+        await saveDb();
+      }
+      out.push({ accepted: false, reason: 'failed', error: String((error && error.message) || 'Push sending failed').slice(0, 240) });
+      console.error('Push delivery failed:', (error && error.message) || error);
+    }
+  }
+  return out;
+}
+
 function publicComplaint(c) {
   return { id: c.id, category: c.category, ward: c.ward, gps: c.gps, description: c.description, photo: c.photo, stage: c.stage, created: c.created };
 }
@@ -267,9 +321,46 @@ async function routeApi(req, res, url) {
   const method = req.method;
   const pathname = url.pathname;
 
-  if (method === 'GET' && pathname === '/api/health') return json(res, 200, { ok: true, smsConfigured: smsConfigured() });
+  if (method === 'GET' && pathname === '/api/health') return json(res, 200, { ok: true, smsConfigured: smsConfigured(), pushConfigured: Boolean(vapidKeys) });
   if (method === 'GET' && pathname === '/api/me') return json(res, 200, { user: readSession(req) });
   if (method === 'GET' && pathname === '/api/public/summary') return json(res, 200, stats());
+
+  if (method === 'GET' && pathname === '/api/push/vapid-public-key') return json(res, 200, { publicKey: vapidKeys ? vapidKeys.publicKey : '' });
+
+  if (method === 'POST' && pathname === '/api/push/subscribe') {
+    const user = requireAuth(req, res);
+    if (!user) return;
+    const body = await readBody(req);
+    const sub = body.subscription;
+    if (!sub || !sub.endpoint || !sub.keys || !sub.keys.p256dh || !sub.keys.auth) return json(res, 400, { error: 'Invalid push subscription.' });
+    const matches = db.pushSubscriptions.filter(s => s.endpoint === sub.endpoint);
+    if (matches.length) {
+      const keep = matches[0];
+      keep.userId = user.id; keep.keys = sub.keys;
+      if (matches.length > 1) db.pushSubscriptions = db.pushSubscriptions.filter(s => s.endpoint !== sub.endpoint || s === keep);
+    } else {
+      db.pushSubscriptions.push({ id: crypto.randomUUID(), userId: user.id, endpoint: sub.endpoint, keys: sub.keys, created: new Date().toISOString() });
+    }
+    db.pushSubscriptions = db.pushSubscriptions.slice(-2000);
+    await saveDb();
+    return json(res, 200, { ok: true });
+  }
+
+  if (method === 'POST' && pathname === '/api/push/unsubscribe') {
+    const user = requireAuth(req, res);
+    if (!user) return;
+    const body = await readBody(req);
+    db.pushSubscriptions = db.pushSubscriptions.filter(s => !(s.userId === user.id && s.endpoint === body.endpoint));
+    await saveDb();
+    return json(res, 200, { ok: true });
+  }
+
+  if (method === 'GET' && pathname === '/api/push/status') {
+    const user = requireAuth(req, res);
+    if (!user) return;
+    const subscribed = db.pushSubscriptions.some(s => s.userId === user.id);
+    return json(res, 200, { subscribed });
+  }
 
   if (method === 'POST' && pathname === '/api/auth/register') {
     const body = await readBody(req);
@@ -340,7 +431,8 @@ async function routeApi(req, res, url) {
     db.complaints.unshift(complaint);
     await saveDb();
     const sms = await sendSms(phone, `GramSetu: Your complaint ${complaint.id} has been received. We will notify you when its status changes.`, complaint.id);
-    return json(res, 201, { complaint: publicComplaint(complaint), sms });
+    const push = await sendPushToUser(user.id, { title: 'Complaint received', body: `Your complaint ${complaint.id} has been received.`, url: '/' });
+    return json(res, 201, { complaint: publicComplaint(complaint), sms, push });
   }
 
   if (method === 'GET' && pathname.startsWith('/api/track/')) {
@@ -392,7 +484,8 @@ async function routeApi(req, res, url) {
     await saveDb();
     const statusText = ['received', 'assigned', 'in progress', 'resolved'][complaint.stage];
     const sms = await sendSms(complaint.phone, `GramSetu update: Complaint ${complaint.id} is now ${statusText}.`, complaint.id);
-    return json(res, 200, { complaint: { id: complaint.id, stage: complaint.stage }, sms });
+    const push = await sendPushToUser(complaint.userId, { title: 'Complaint update', body: `Complaint ${complaint.id} is now ${statusText}.`, url: '/' });
+    return json(res, 200, { complaint: { id: complaint.id, stage: complaint.stage }, sms, push });
   }
 
   return json(res, 404, { error: 'API endpoint not found.' });
@@ -404,7 +497,7 @@ async function serveStatic(req, res, url) {
   try { pathname = decodeURIComponent(url.pathname); } catch { return json(res, 400, { error: 'Invalid path.' }); }
   if (pathname === '/') pathname = '/index.html';
   // Only files listed here are public. Everything else (data/, .env, source) stays private.
-  const PUBLIC_FILES = new Set(['/index.html']);
+  const PUBLIC_FILES = new Set(['/index.html', '/manifest.json', '/sw.js', '/icon.svg']);
   if (!PUBLIC_FILES.has(pathname)) {
     res.writeHead(404); res.end('Not found'); return;
   }
@@ -425,8 +518,11 @@ async function serveStatic(req, res, url) {
 async function main() {
   await connectStore();
   await loadStore();
-  db.users ||= []; db.complaints ||= []; db.notifications ||= [];
+  db.users ||= []; db.complaints ||= []; db.notifications ||= []; db.pushSubscriptions ||= [];
+  await loadVapidKeys();
+  webpush.setVapidDetails(process.env.VAPID_SUBJECT || 'mailto:gramsetu@example.com', vapidKeys.publicKey, vapidKeys.privateKey);
   console.log(`Storage: ${pool ? 'Postgres (DATABASE_URL)' : 'local data/ folder'}`);
+  console.log(`Push notifications: ${vapidKeys ? 'configured' : 'not configured'}`);
   await seedAdmin();
 
   const server = http.createServer(async (req, res) => {

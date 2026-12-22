@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#173b32">
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/icon.svg">
 <meta name="description" content="A simple community complaint portal for Gram Panchayat services.">
 <title>GramSetu | Gram Panchayat Complaint Portal</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -115,7 +117,7 @@ body.modal-open{overflow:hidden}
 </section>
 <section id="accountView" class="view">
   <div class="page-intro"><h1>My account</h1><p>Your profile and the complaints you have submitted.</p></div>
-  <div class="panel"><div id="accountSummary" class="account-summary"></div><div class="panel-head" style="margin-top:22px"><div><h2>My complaints</h2><p class="sub">Updates from your Gram Panchayat.</p></div></div><div id="myComplaintList" class="recent-list"></div></div>
+  <div class="panel"><div id="accountSummary" class="account-summary"></div><div style="margin:12px 0"><button class="btn secondary" id="enablePushBtn" type="button" onclick="handlePushButton()" aria-live="polite">Enable browser notifications</button><p class="sub" id="pushStatusNote" style="margin-top:6px"></p></div><div class="panel-head" style="margin-top:22px"><div><h2>My complaints</h2><p class="sub">Updates from your Gram Panchayat.</p></div></div><div id="myComplaintList" class="recent-list"></div></div>
 </section>
 <section id="formView" class="view"><div class="form-wrap"><div class="page-intro"><h1 data-i18n="newReport">Report a problem</h1><p data-i18n="formIntro">Help your Gram Panchayat understand what needs fixing.</p></div><div class="steps" id="stepper"></div><div class="panel form-panel" id="formPanel"></div></div></section>
 <section id="successView" class="view"><div class="panel done-card"><div class="done-icon">✓</div><h1 data-i18n="successTitle">Complaint submitted</h1><p class="sub" data-i18n="successSub">Your request has been added to the complaint register.</p><p class="sub" data-i18n="yourNumber">Your complaint reference</p><div class="complaint-number" id="newComplaintNumber">GP-0000</div><p class="sub" id="smsDeliveryNote">SMS delivery status will appear here.</p><div class="form-actions" style="justify-content:center"><button class="btn secondary" data-view="home" data-i18n="anotherReport">Report another issue</button><button class="btn" id="trackNew" data-i18n="trackThis">Track this complaint →</button></div></div></section>
@@ -146,7 +148,7 @@ function setView(name){
  if(name==='account'&&(!currentUser||currentUser.role!=='citizen')){authRole='citizen';authMode='login';name='auth';}
  if(name==='form'&&(!currentUser||currentUser.role!=='citizen')){pendingAfterLogin='form';authRole='citizen';authMode='login';name='auth';}
  $$('.view').forEach(v=>v.classList.remove('active'));const el=$(`#${name}View`);if(el)el.classList.add('active');$$('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===name));window.scrollTo({top:0,behavior:'smooth'});
- if(name==='home')renderHome();if(name==='track')$('#trackInput').focus({preventScroll:true});if(name==='officer')renderOfficer();if(name==='auth')renderAuth();if(name==='account')renderAccount();updateNav();
+ if(name==='home')renderHome();if(name==='track')$('#trackInput').focus({preventScroll:true});if(name==='officer')renderOfficer();if(name==='auth')renderAuth();if(name==='account'){renderAccount();refreshPushUI();}updateNav();
 }
 function renderLanguage(){document.documentElement.lang=lang;$$('[data-i18n]').forEach(el=>{const key=el.dataset.i18n;if(copy[lang][key])el.textContent=t(key);});$$('[data-placeholder]').forEach(el=>el.placeholder=t(el.dataset.placeholder));$$('[data-lang]').forEach(b=>b.classList.toggle('active',b.dataset.lang===lang));}
 function statsMarkup(){const counts=publicSummary?[publicSummary.total,publicSummary.received,publicSummary.working,publicSummary.resolved]:[data.length,data.filter(c=>c.stage===0).length,data.filter(c=>c.stage===1||c.stage===2).length,data.filter(c=>c.stage===3).length];const items=[['▦','statTotal'],['◷','statOpen'],['↗','statWorking'],['✓','statResolved']];return items.map((it,i)=>`<div class="stat"><span class="stat-icon">${it[0]}</span><div><strong>${counts[i]}</strong><span>${t(it[1])}</span></div></div>`).join('');}
@@ -202,6 +204,49 @@ document.addEventListener('change',async e=>{if(e.target.id==='ward')draft.ward=
 $('#trackInput').addEventListener('keydown',e=>{if(e.key==='Enter')searchComplaint();});
 $('#year').textContent=new Date().getFullYear();
 async function initialize(){renderLanguage();renderHome();try{const h=await apiCall('/api/health');apiEnabled=true;smsConfigured=!!h.smsConfigured;const me=await apiCall('/api/me');currentUser=me.user||null;if(!currentUser){const saved=getSavedLogin();if(saved){try{const result=await apiCall('/api/auth/login',{method:'POST',body:JSON.stringify({phone:saved.phone,password:saved.password,remember:true})});currentUser=result.user;}catch(err){if(err.status===400||err.status===401)clearSavedLogin();}}}updateNav();await refreshPublicSummary();if(currentUser?.role==='admin')data=await apiCall('/api/admin/complaints');else if(currentUser?.role==='citizen')data=await apiCall('/api/complaints/mine');if(currentUser?.role==='admin')setView('officer');else if(currentUser?.role==='citizen')setView('account');else setView('home');}catch(e){apiEnabled=false;updateNav();renderHome();}}
+let pushSubscribed=false;
+function pushSupported(){return apiEnabled&&'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;}
+function urlBase64ToUint8Array(base64String){const padding='='.repeat((4-base64String.length%4)%4);const base64=(base64String+padding).replace(/-/g,'+').replace(/_/g,'/');const raw=atob(base64);const arr=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)arr[i]=raw.charCodeAt(i);return arr;}
+async function currentPushSubscription(){if(!('serviceWorker' in navigator))return null;try{const reg=await navigator.serviceWorker.ready;return await reg.pushManager.getSubscription();}catch(e){return null;}}
+async function refreshPushUI(){
+  const btn=$('#enablePushBtn');const note=$('#pushStatusNote');if(!btn)return;
+  if(!apiEnabled){btn.disabled=true;btn.textContent='Enable browser notifications';if(note)note.textContent='Sign in with the server to enable notifications.';return;}
+  if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){btn.disabled=true;btn.textContent='Browser notifications not supported';if(note)note.textContent='This browser does not support push notifications.';return;}
+  if(Notification.permission==='denied'){btn.disabled=true;btn.textContent='Notifications blocked in browser';if(note)note.textContent='Allow notifications for this site in your browser settings, then reload the page.';return;}
+  const sub=await currentPushSubscription();pushSubscribed=!!sub;btn.disabled=false;
+  if(sub){btn.textContent='Browser notifications enabled ✓';if(note)note.textContent='You will get updates on this device. Click to turn off.';}
+  else{btn.textContent='Enable browser notifications';if(note)note.textContent=Notification.permission==='default'?'Allow notifications when your browser asks.':'Turn on notifications to get complaint updates on this device.';}
+}
+async function handlePushButton(){if(pushSubscribed){await disablePushNotifications();return;}await enablePushNotifications();}
+async function enablePushNotifications(){
+  if(!pushSupported()){await refreshPushUI();showToast('Push notifications are not available here.');return;}
+  if(Notification.permission==='denied'){await refreshPushUI();showToast('Notifications are blocked in your browser settings.');return;}
+  try{
+    const permission=await Notification.requestPermission();
+    if(permission!=='granted'){await refreshPushUI();showToast('Notification permission was not granted.');return;}
+    const reg=await navigator.serviceWorker.ready;
+    const {publicKey}=await apiCall('/api/push/vapid-public-key');
+    const keyBytes=urlBase64ToUint8Array(publicKey);
+    const existing=await reg.pushManager.getSubscription();
+    let sub=existing;
+    if(sub){
+      const oldKey=sub.options&&sub.options.applicationServerKey?new Uint8Array(sub.options.applicationServerKey):null;
+      const same=oldKey&&oldKey.length===keyBytes.length&&oldKey.every((v,i)=>v===keyBytes[i]);
+      if(!same){await sub.unsubscribe();sub=null;}
+    }
+    if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:keyBytes});
+    await apiCall('/api/push/subscribe',{method:'POST',body:JSON.stringify({subscription:sub.toJSON()})});
+    await refreshPushUI();showToast('Browser notifications enabled.');
+  }catch(e){await refreshPushUI();showToast(e.message||'Could not enable notifications.');}
+}
+async function disablePushNotifications(){
+  try{
+    const sub=await currentPushSubscription();
+    if(sub){try{await apiCall('/api/push/unsubscribe',{method:'POST',body:JSON.stringify({endpoint:sub.endpoint})});}catch(e){}await sub.unsubscribe();}
+  }catch(e){}
+  await refreshPushUI();showToast('Browser notifications turned off.');
+}
+if ('serviceWorker' in navigator) { navigator.serviceWorker.register('/sw.js').then(()=>refreshPushUI()).catch(()=>{}); }
 initialize();
 })();
 </script>
