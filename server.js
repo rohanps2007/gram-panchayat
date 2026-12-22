@@ -200,7 +200,6 @@ function stats() {
     received: db.complaints.filter(c => c.stage === 0).length,
     working: db.complaints.filter(c => c.stage === 1 || c.stage === 2).length,
     resolved: db.complaints.filter(c => c.stage === 3).length,
-    recent: [...db.complaints].sort((a, b) => new Date(b.created) - new Date(a.created)).slice(0, 5).map(c => ({ id: c.id, category: c.category, ward: c.ward, gps: '', stage: c.stage, created: c.created })),
     smsConfigured: smsConfigured()
   };
 }
